@@ -72,3 +72,27 @@ jobs:
         with: { name: android-pictures, path: release/shots }
       - uses: actions/upload-artifact@v7
         with: { name: android, path: "release/*.*" }
+
+  # Keeps a draft release ready for the version in package.json. Nothing is public until it is published by hand.
+  draft:
+    if: github.event_name == 'push'
+    needs: [desktop, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with: { path: files }
+      - run: |
+          version=$(node -p "require('./package.json').version")
+          tag=v$version
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "$tag is already published"; exit 0; fi
+          gh release delete "$tag" --yes 2>/dev/null || true
+          mv files/android/app-release-unsigned.apk "files/Leftmark-$version-Android-unsigned.apk"
+          mv files/android files/*-pictures -t "$(mkdir -p checks && echo checks)"
+          zip -qr "files/checks.zip" checks
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Leftmark $version" --notes "Draft" files/windows/* files/mac/* files/*.apk files/checks.zip
