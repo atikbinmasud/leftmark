@@ -16,8 +16,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { os: windows-latest, name: windows, app: release/win-unpacked/Leftmark.exe, files: release/*.exe }
-          - { os: macos-latest, name: mac, app: release/mac-arm64/Leftmark.app/Contents/MacOS/Leftmark, files: release/*.dmg }
+          - { os: windows-latest, name: windows, files: release/*.exe }
+          - { os: macos-latest, name: mac, files: release/*.dmg }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 30
     steps:
@@ -27,8 +27,24 @@ jobs:
       - run: npm ci
       - run: npm test
       - run: npm run dist
-      - name: Use the packaged app
-        run: node test/e2e.mjs ${{ matrix.app }}
+      # The installed app must run on its own. Inside this folder it could borrow files that people do not have.
+      - name: Install it like a person would, then use it
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then
+            installer=$(ls release/*-Windows.exe)
+            MSYS_NO_PATHCONV=1 "$installer" /S
+            app="$(cygpath -u "$LOCALAPPDATA")/Programs/leftmark/Leftmark.exe"
+            for _ in $(seq 60); do [ -f "$app" ] && break; sleep 2; done
+            sleep 5
+            app=$(cygpath -w "$app")
+          else
+            hdiutil attach -nobrowse -mountpoint /tmp/leftmark "$(ls release/*-Mac-arm64.dmg)"
+            cp -R /tmp/leftmark/Leftmark.app /Applications/
+            hdiutil detach /tmp/leftmark
+            app=/Applications/Leftmark.app/Contents/MacOS/Leftmark
+          fi
+          node test/e2e.mjs "$app"
         timeout-minutes: 8
       - uses: actions/upload-artifact@v7
         if: always()

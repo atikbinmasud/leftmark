@@ -1,7 +1,7 @@
 {
   "name": "leftmark",
   "productName": "Leftmark",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Pick up where you left off.",
   "author": "Atik Bin Masud <145454893+atikbinmasud@users.noreply.github.com>",
   "license": "MIT",
@@ -28,7 +28,9 @@
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "esbuild": "^0.28.2",
-    "puppeteer-core": "^26.3.0",
+    "puppeteer-core": "^26.3.0"
+  },
+  "dependencies": {
     "qrcode": "^1.5.4"
   }
 }

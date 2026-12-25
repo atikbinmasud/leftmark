@@ -5,11 +5,12 @@ import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir, tmpdir } from 'node:os'
-import { join, resolve } from 'node:path'
+import { join, resolve, sep } from 'node:path'
 import { openBackup } from '../core/backup.js'
 import { callSync, readLinkText } from '../core/link.js'
 
 const packaged = process.argv[2]
+if (packaged && resolve(packaged).startsWith(resolve('.') + sep)) throw new Error('Install the app first: inside this folder it can borrow files that people do not have')
 const command = packaged ? resolve(packaged) : (await import('electron')).default
 const profile = mkdtempSync(join(tmpdir(), 'leftmark-'))
 const work = mkdtempSync(join(tmpdir(), 'work-'))
