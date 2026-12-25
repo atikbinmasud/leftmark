@@ -1,0 +1,7 @@
+{
+  "appId": "com.atikbinmasud.leftmark",
+  "appName": "Leftmark",
+  "webDir": "dist/phone",
+  "android": { "backgroundColor": "#ffffff" },
+  "loggingBehavior": "none"
+}

@@ -1,0 +1,74 @@
+name: Build
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: windows, app: release/win-unpacked/Leftmark.exe, files: release/*.exe }
+          - { os: macos-latest, name: mac, app: release/mac-arm64/Leftmark.app/Contents/MacOS/Leftmark, files: release/*.dmg }
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - run: npm ci
+      - run: npm test
+      - run: npm run dist
+      - name: Use the packaged app
+        run: node test/e2e.mjs ${{ matrix.app }}
+        timeout-minutes: 8
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: "${{ matrix.name }}-pictures", path: release/shots }
+      - uses: actions/upload-artifact@v7
+        with: { name: "${{ matrix.name }}", path: "${{ matrix.files }}", if-no-files-found: error }
+
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with: { node-version: 24, cache: npm }
+      - uses: actions/setup-java@v6
+        with: { distribution: temurin, java-version: 21, cache: gradle }
+      - run: npm ci && npm run build && npx cap sync android
+      - run: ./gradlew assembleRelease --no-daemon
+        working-directory: android
+      - name: Sign a copy with a throwaway key for the test
+        run: |
+          mkdir -p release/shots
+          tools=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          cp android/app/build/outputs/apk/release/app-release-unsigned.apk release/
+          cp "$tools/lib/apksigner.jar" release/
+          keytool -genkeypair -keystore /tmp/test.jks -storepass testtest -alias t -keyalg RSA -validity 10 -dname CN=Test
+          "$tools/zipalign" -c -P 16 4 release/app-release-unsigned.apk
+          "$tools/apksigner" sign --ks /tmp/test.jks --ks-pass pass:testtest --out /tmp/test.apk release/app-release-unsigned.apk
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: Use the app on an emulated phone
+        uses: ReactiveCircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          profile: pixel_7
+          script: bash test/android.sh
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: android-pictures, path: release/shots }
+      - uses: actions/upload-artifact@v7
+        with: { name: android, path: "release/*.*" }

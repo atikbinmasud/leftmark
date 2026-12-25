@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Leftmark</title>
+<style>
+  :root { color-scheme: light dark; --ink: light-dark(#1b1e23, #f2f3f5); --soft: light-dark(#5d646e, #a6adb8); --mark: light-dark(#d1274b, #ff5c7a) }
+  body { box-sizing: border-box; width: 304px; margin: 0; padding: 20px; font: 14px/1.45 system-ui, sans-serif; color: var(--ink); background: light-dark(#fff, #202328) }
+  h1 { font-size: 17px; margin: 0 0 6px; letter-spacing: -.01em }
+  p { margin: 0 0 16px; color: var(--soft) }
+  strong { display: block; margin: 0 0 14px; font-size: 32px; letter-spacing: .12em; font-variant-numeric: tabular-nums }
+  button { width: 100%; padding: 10px; border: 0; border-radius: 12px; font: inherit; font-weight: 600; color: #fff; background: #c9203f; cursor: pointer }
+  button.quiet { color: var(--ink); background: light-dark(#eef0f3, #30343b) }
+  button:focus-visible { outline: 2px solid var(--mark); outline-offset: 2px }
+  [hidden] { display: none }
+</style>
+<h1 id="title"></h1>
+<strong id="code" hidden></strong>
+<p id="text"></p>
+<button id="button" type="button"></button>
+<script src="popup.js"></script>
+</html>

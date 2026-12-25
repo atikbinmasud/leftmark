@@ -1,0 +1,13 @@
+{
+  "manifest_version": 3,
+  "name": "Leftmark",
+  "version": "0.1.0",
+  "description": "Lets Leftmark on this computer remember which tabs are open, so it can bring them back.",
+  "minimum_chrome_version": "116",
+  "permissions": ["tabs", "storage", "alarms"],
+  "host_permissions": ["http://127.0.0.1/*"],
+  "incognito": "not_allowed",
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_icon": "icon128.png" },
+  "icons": { "48": "icon48.png", "128": "icon128.png" }
+}

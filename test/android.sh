@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Installs the app on a connected phone or emulator, shares a link to it and marks it.
+set -euo pipefail
+app=com.atikbinmasud.leftmark
+shots=release/shots
+see() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
+wait_for() { for _ in $(seq 25); do if see | grep -q "$1"; then return 0; fi; sleep 2; done; echo "Not on screen: $1"; see; adb logcat -d | grep -iE 'leftmark|AndroidRuntime|chromium' | tail -60; adb exec-out screencap -p > "$shots/android-failed.png"; exit 1; }
+tap() { # Taps the element with this text
+  local b; b=$(see | grep -oE "<node[^>]*(text|content-desc)=\"$1\"[^>]*>" | head -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ')
+  read -r x1 y1 x2 y2 <<<"$b"; adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
+picture() { sleep 1; adb exec-out screencap -p > "$shots/android-$1.png"; }
+
+adb install -r /tmp/test.apk
+adb shell am start -W -n $app/.MainActivity
+wait_for "Get started"; picture first
+tap "Get started"
+wait_for "Not marked yet\|Share a link"
+adb shell "am start -W -a android.intent.action.SEND -t text/plain -n $app/.MainActivity --es android.intent.extra.SUBJECT 'Example page' --es android.intent.extra.TEXT 'https://example.com/story'"
+wait_for "Example page"; picture shared
+tap "Mark"
+wait_for "Pick up 1 thing"; picture mark
+adb shell am force-stop $app
+adb shell am start -W -n $app/.MainActivity
+wait_for "Example page"; picture list
+echo "Everything works on Android"

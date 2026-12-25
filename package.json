@@ -1,0 +1,34 @@
+{
+  "name": "leftmark",
+  "productName": "Leftmark",
+  "version": "0.1.0",
+  "description": "Pick up where you left off.",
+  "author": "Atik Bin Masud <145454893+atikbinmasud@users.noreply.github.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/atikbinmasud/leftmark",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/atikbinmasud/leftmark.git"
+  },
+  "private": true,
+  "type": "module",
+  "main": "desktop/main.js",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "start": "npm run build && electron .",
+    "test": "node --test test/*.test.js",
+    "dist": "npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^9.2.1",
+    "@capacitor/app": "^9.0.3",
+    "@capacitor/cli": "^9.2.1",
+    "@capacitor/core": "^9.2.1",
+    "@capacitor/preferences": "^9.0.3",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.28.2",
+    "puppeteer-core": "^26.3.0",
+    "qrcode": "^1.5.4"
+  }
+}

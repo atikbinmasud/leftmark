@@ -1,0 +1,22 @@
+appId: com.atikbinmasud.leftmark
+productName: Leftmark
+copyright: Copyright © 2026 Atik Bin Masud
+directories: { output: release }
+files: [desktop, core, dist/ui, assets/*.png, package.json]
+asarUnpack: [desktop/capture/**]
+extraResources: [{ from: extension, to: extension }]
+electronLanguages: [en, en-US]
+win:
+  target: [{ target: nsis, arch: [x64] }]
+  icon: build/icon.png
+  artifactName: Leftmark-${version}-Windows.${ext}
+nsis: { oneClick: true, perMachine: false, deleteAppDataOnUninstall: false }
+mac:
+  target: [{ target: dmg, arch: [arm64, x64] }]
+  icon: build/icon-mac.png
+  category: public.app-category.productivity
+  identity: '-'
+  hardenedRuntime: false
+  artifactName: Leftmark-${version}-Mac-${arch}.${ext}
+  extendInfo:
+    NSAppleEventsUsageDescription: Leftmark asks which documents and folders are open, so it can bring them back.
