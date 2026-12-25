@@ -215,3 +215,8 @@ body.quick { background: transparent; }
 .foot button.icon { flex: none; padding: 0; width: 38px; height: 38px; justify-content: center; }
 kbd { font: inherit; font-weight: 550; padding: 6px 12px; border-radius: 10px; background: var(--hover); white-space: nowrap; }
 body:not(.phone) #toast { left: calc(50% + 146px); }
+.btn:disabled { opacity: .45; cursor: default; }
+.ask { display: grid; gap: 10px; max-width: 420px; margin: 14px 0 18px; padding: 16px 18px 18px; border-radius: 16px; background: var(--note); }
+.ask input { height: 42px; padding: 0 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
+.ask input:focus { box-shadow: 0 0 0 2px var(--focus); }
+.phone .ask input { height: 48px; }

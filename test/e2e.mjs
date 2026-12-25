@@ -3,9 +3,10 @@
 import puppeteer from 'puppeteer-core'
 import assert from 'node:assert/strict'
 import { execFile, execFileSync, spawn } from 'node:child_process'
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
-import { tmpdir } from 'node:os'
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { homedir, tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
+import { openBackup } from '../core/backup.js'
 import { callSync, readLinkText } from '../core/link.js'
 
 const packaged = process.argv[2]
@@ -56,6 +57,10 @@ function screen(name) {
     if (platform === 'linux') execFileSync('import', ['-window', 'root', file])
   } catch (error) { console.log('No screen picture:', error.message.split('\n')[0]) }
 }
+
+// A stand-in for the folder that Google Drive or iCloud keeps on this computer.
+const cloud = platform === 'darwin' ? ['google', join(homedir(), 'Library/CloudStorage/GoogleDrive-test/My Drive')] : ['apple', join(homedir(), 'iCloudDrive')]
+mkdirSync(cloud[1], { recursive: true })
 
 let app = await start()
 let { page } = app
@@ -122,6 +127,17 @@ if (code.text) {
 } else console.log('Phone link:', code.error)
 // A web page must not be able to talk to the extension's door.
 assert.equal((await fetch('http://127.0.0.1:47615/tabs', { method: 'POST', body: '{}', headers: { origin: 'https://evil.com' } })).status, 403)
+
+await press(page, 'Settings')
+await sleep(2500)
+await page.evaluate(name => [...document.querySelectorAll('.set')].find(row => row.textContent.includes(name)).querySelector('button').click(), cloud[0] === 'google' ? 'Google Drive' : 'iCloud Drive')
+await page.waitForSelector('.ask')
+await page.evaluate(() => { for (const input of document.querySelectorAll('.ask input')) input.value = 'correct horse'; document.querySelector('.ask').requestSubmit() })
+await page.waitForFunction(() => document.body.textContent.includes('Backing up to'), { timeout: 15000 })
+screen(`${platform}-backup.png`)
+const backupFile = readdirSync(join(cloud[1], 'Leftmark')).find(name => name.endsWith('.leftmark'))
+const saved = await openBackup(readFileSync(join(cloud[1], 'Leftmark', backupFile), 'utf8'), 'correct horse')
+assert.equal(saved.marks.length, (await state(page)).marks.length, 'the backup holds every mark')
 
 const total = (await state(page)).marks.length
 await stop(app)

@@ -4,10 +4,12 @@ import { CapacitorHttp, registerPlugin } from '@capacitor/core'
 import { Preferences } from '@capacitor/preferences'
 import { markSession, newSession, observe, sessionItems } from '../core/session.js'
 import { edit, merge, outgoing, remove, visible } from '../core/marks.js'
+import { keyFrom, MIN_PASSWORD, openBackup, restoreMarks, sealBackup } from '../core/backup.js'
 import { callSync, readLinkText } from '../core/link.js'
 import { host, uid } from '../core/util.js'
 
 const Shared = registerPlugin('Shared')
+let chosenBackup = ''
 const listeners = [], commands = []
 let data, lastRemoved = null, syncProblem = '', syncing = null, later
 const ready = load()
@@ -76,7 +78,7 @@ window.leftmark = {
     return {
       platform: 'android', material: false, version: __VERSION__, device: data.device, marks: visible(data.marks),
       live: data.session ? { startedAt: data.session.startedAt, items: sessionItems(data.session) } : { startedAt: Date.now(), items: [] },
-      settings: data.settings, status: { browsers: [], computer: data.link?.name || '', lastSync: data.lastSync, syncProblem }
+      settings: data.settings, status: { browsers: [], computer: data.link?.name || '', lastSync: data.lastSync, syncProblem, backup: data.savedAt ? { savedAt: data.savedAt } : null }
     }
   },
   async markNow({ title, note } = {}) {
@@ -121,6 +123,30 @@ window.leftmark = {
     const problem = await sync()
     if (problem) { data.link = before; syncProblem = ''; await save(true); return { error: problem } }
     return { name: link.name }
+  },
+  async setBackup(_place, password) {
+    if (password.length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`
+    const now = Date.now()
+    const text = await sealBackup(await keyFrom(password), { device: data.device, marks: data.marks, settings: {}, now })
+    const { saved } = await Shared.saveFile({ name: `Leftmark ${new Date(now).toISOString().slice(0, 10)}.leftmark`, text }).catch(() => ({ saved: false }))
+    if (!saved) return 'No backup was saved.'
+    data.savedAt = now
+    await save(true)
+    return ''
+  },
+  async chooseBackup() {
+    try { chosenBackup = (await Shared.openFile()).text || '' } catch { chosenBackup = '' }
+    return chosenBackup ? 'your backup' : ''
+  },
+  async restoreBackup(password) {
+    try {
+      const saved = await openBackup(chosenBackup, password)
+      const { marks, restored } = restoreMarks(data.marks, saved.marks, Date.now())
+      data.marks = marks
+      chosenBackup = ''
+      await save()
+      return { restored }
+    } catch (error) { return { problem: error.message === 'wrong-password' ? 'That password does not open this backup.' : 'This file is not a Leftmark backup.' } }
   },
   async unlink() { data.link = null; data.lastSync = 0; syncProblem = ''; await save(true) },
   async sync() { return sync() },

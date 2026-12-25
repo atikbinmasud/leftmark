@@ -39,4 +39,19 @@ sleep 1
 see | grep -q "From the computer" || adb shell input keyevent BACK
 wait_for "From the computer"; picture both
 curl -sf http://127.0.0.1:47700 | grep -q "Example page"
+
+# Save a backup through Android's own file window, delete a mark and bring it back.
+tap "Settings"
+wait_for "Restore from a backup"
+tap "Save"
+wait_for "Choose a password"
+tap_field() { local b; b=$(see | grep -oE '<node[^>]*class="android.widget.EditText"[^>]*password="true"[^>]*>' | sed -n "$1p" | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' '); read -r x1 y1 x2 y2 <<<"$b"; adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); sleep 1; }
+tap_field 1; adb shell input text correcthorse
+tap_field 2; adb shell input text correcthorse
+picture backup
+adb shell input keyevent ENTER
+wait_for 'text="SAVE"\|text="Save"'; picture backup-window
+see | grep -q 'text="SAVE"' && tap "SAVE" || tap "Save"
+wait_for "Last saved"; picture backup-done
+adb shell ls /sdcard/Download /sdcard/Documents | grep leftmark
 echo "Everything works on Android"

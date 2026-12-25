@@ -31,6 +31,15 @@ Share a link to Leftmark from any app to keep it for later. Link the phone to yo
 
 Android does not let an app see what other apps have open, so on the phone Leftmark keeps what you share to it.
 
+## Backup
+
+Leftmark can keep a backup in **Google Drive** or **iCloud Drive** (Settings, Backup).
+
+- **On a computer** it uses the Drive folder that Google Drive for desktop or iCloud already keeps there, and refreshes the backup every hour. Any other folder works too.
+- **On Android** it opens the system's file window, where Google Drive appears as a place to save.
+
+The backup is locked with a password you choose before it leaves the device. If you forget the password, the backup cannot be opened.
+
 ## Installing
 
 These builds are not signed with a paid Microsoft or Apple certificate, so each system asks for confirmation the first time.
@@ -53,6 +62,7 @@ These builds are not signed with a paid Microsoft or Apple certificate, so each 
 - There is no account, server, analytics or automatic update check.
 - Private browser windows are never included. Banking and sign-in pages are ignored from the start, and you can add your own websites and folders to ignore.
 - The phone link is off until you turn it on. What it sends is sealed with a key that is only in the code you scan.
+- Backups are off until you turn them on, and are locked with your own password.
 - You can pause it, forget a single item, or erase everything.
 
 ## Limits

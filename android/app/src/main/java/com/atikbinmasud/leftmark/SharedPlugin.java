@@ -14,6 +14,10 @@ import com.getcapacitor.annotation.ActivityCallback;
 import com.getcapacitor.annotation.CapacitorPlugin;
 import com.google.zxing.integration.android.IntentIntegrator;
 import com.google.zxing.integration.android.IntentResult;
+import java.io.ByteArrayOutputStream;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -71,6 +75,61 @@ public class SharedPlugin extends Plugin {
             call.resolve();
         } catch (Exception e) {
             call.reject("No browser");
+        }
+    }
+
+    /** Android's own file window, where Google Drive and other cloud apps appear as places. */
+    @PluginMethod
+    public void saveFile(PluginCall call) {
+        Intent intent = new Intent(Intent.ACTION_CREATE_DOCUMENT)
+            .addCategory(Intent.CATEGORY_OPENABLE)
+            .setType("application/octet-stream")
+            .putExtra(Intent.EXTRA_TITLE, call.getString("name", "Leftmark.leftmark"));
+        startActivityForResult(call, intent, "placeChosen");
+    }
+
+    @ActivityCallback
+    private void placeChosen(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject answer = new JSObject();
+        Uri place = result.getData() == null ? null : result.getData().getData();
+        if (place == null) {
+            answer.put("saved", false);
+            call.resolve(answer);
+            return;
+        }
+        try (OutputStream out = getContext().getContentResolver().openOutputStream(place, "wt")) {
+            out.write(call.getString("text", "").getBytes(StandardCharsets.UTF_8));
+            answer.put("saved", true);
+            call.resolve(answer);
+        } catch (Exception e) {
+            call.reject("Could not write the file");
+        }
+    }
+
+    @PluginMethod
+    public void openFile(PluginCall call) {
+        startActivityForResult(call, new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*"), "fileChosen");
+    }
+
+    @ActivityCallback
+    private void fileChosen(PluginCall call, ActivityResult result) {
+        if (call == null) return;
+        JSObject answer = new JSObject();
+        Uri file = result.getData() == null ? null : result.getData().getData();
+        if (file == null) {
+            answer.put("text", "");
+            call.resolve(answer);
+            return;
+        }
+        try (InputStream in = getContext().getContentResolver().openInputStream(file)) {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] part = new byte[16384];
+            for (int n; (n = in.read(part)) > 0 && all.size() < 60_000_000; ) all.write(part, 0, n);
+            answer.put("text", new String(all.toByteArray(), StandardCharsets.UTF_8));
+            call.resolve(answer);
+        } catch (Exception e) {
+            call.reject("Could not read the file");
         }
     }
 

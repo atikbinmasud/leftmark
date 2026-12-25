@@ -11,7 +11,7 @@ export function h(tag, props, ...children) {
     else if (key in node && !key.includes('-')) node[key] = value
     else node.setAttribute(key, value === true && !key.startsWith('aria-') ? '' : value)
   }
-  node.append(...children.flat(3).filter(child => child !== null && child !== undefined && child !== false))
+  node.append(...children.flat(Infinity).filter(child => child !== null && child !== undefined && child !== false))
   return node
 }
 

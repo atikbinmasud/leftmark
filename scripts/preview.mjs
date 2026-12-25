@@ -28,8 +28,9 @@ function sample(platform, options) {
     settings: { started: true, theme: 'system', gapMinutes: 30, keepDays: 30, greet: true, openAtLogin: true, ignoreSites: ['bank', 'paypal.com'], ignorePaths: ['Private'], paused: false, ...options },
     status: { browsers: [{ name: 'Google Chrome', active: true }], phoneLink: false, lastSync: now - 120000, computer: 'Study PC' }
   }
+  const folders = async () => ({ google: 'G:\\\\My Drive', apple: null })
   const nothing = async () => ({ opened: 8, failed: [] })
-  window.leftmark = new Proxy({ getState: async () => state, onChange() {}, onCommand: f => { window.command = f } }, { get: (o, k) => o[k] || nothing })
+  window.leftmark = new Proxy({ getState: async () => state, cloudFolders: folders, onChange() {}, onCommand: f => { window.command = f } }, { get: (o, k) => o[k] || nothing })
 }
 
 const url = pathToFileURL(resolve('dist/ui/index.html')).href
@@ -53,6 +54,7 @@ await shot('mark', 'win32', 1120, 760, { steps: click('Digital payments draft') 
 await shot('mark-dark', 'win32', 1120, 760, { dark: true, steps: click('Digital payments draft') })
 await shot('live', 'win32', 1120, 760)
 await shot('settings', 'win32', 1120, 1500, { steps: click('Settings') })
+await shot('backup', 'win32', 1120, 1500, { steps: async p => { await click('Settings')(p); await new Promise(r => setTimeout(r, 300)); await p.evaluate(() => [...document.querySelectorAll('.set')].find(e => e.textContent.includes('Google Drive')).querySelector('button').click()) } })
 await shot('first', 'win32', 1120, 760, { options: { started: false } })
 await shot('small', 'win32', 720, 520, { steps: click('Digital payments draft') })
 await shot('quick', 'win32', 620, 132, { search: '?quick=1' })

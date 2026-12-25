@@ -15,6 +15,8 @@ let draft = ''             // the next step being written in the bar
 let link = null            // what the QR code shows
 const choices = new Map()  // mark id -> Map(item id -> picked by hand)
 let phone = false
+let clouds = null         // which cloud folders this computer has
+let asking = null         // the password form under Backup
 
 const NAMES = { tab: ['tab', 'tabs'], file: ['file', 'files'], folder: ['folder', 'folders'], app: ['app', 'apps'] }
 const count = (number, [one, many]) => `${number} ${number === 1 ? one : many}`
@@ -67,7 +69,8 @@ function go(to) {
   // Only phones stack pages, so that the system's back gesture works.
   if (phone && to && !view) history.pushState({}, '')
   view = to
-  link = null
+  link = asking = null
+  if (to === 'settings' && !phone) api.cloudFolders().then(found => { clouds = found; if (view === 'settings') refresh() })
   draw()
 }
 window.addEventListener('popstate', () => { if (phone && view) { view = null; link = null; draw() } })
@@ -290,6 +293,7 @@ function desktopSettings() {
       h('p.meta.gap', 'In Leftmark on your phone, open Settings and choose Scan code. Anyone who scans this can read your marks, so keep it to yourself.'),
       h('div.qr', h('img', { alt: 'Code to scan with your phone', src: 'data:image/svg+xml;utf8,' + encodeURIComponent(link.svg) })),
       h('button.btn', { type: 'button', onclick: async () => { await navigator.clipboard.writeText(link.text); toast('Link copied.') } }, 'Copy as text'))),
+    backupSettings(),
     h('h2', 'Marks'),
     choose('gapMinutes', 'Start a new session after a break of', '', [[10, '10 minutes'], [30, '30 minutes'], [60, '1 hour'], [120, '2 hours']]),
     choose('keepDays', 'Keep automatic marks for', 'Marks you made or changed stay until you delete them.', [[7, '1 week'], [30, '1 month'], [90, '3 months'], [365, '1 year']]),
@@ -303,6 +307,53 @@ function desktopSettings() {
     toggle('openAtLogin', 'Open when I sign in', 'Starts quietly in the background.')
   ]
 }
+/* ---------- Backup ---------- */
+
+const PLACES = { google: 'Google Drive', apple: 'iCloud Drive', folder: 'your folder' }
+
+function backupSettings() {
+  const { backup } = state.status
+  const ask = next => { asking = next; refresh(true); document.querySelector('.ask input')?.focus() }
+  const restore = h('div.set', h('div', h('b', 'Restore from a backup'), h('p', 'Brings back marks that are missing here. Nothing is overwritten.')),
+    h('button.btn', { type: 'button', onclick: async () => { const name = await api.chooseBackup(); if (name) ask({ restore: name }) } }, 'Choose a file'))
+  const how = 'Your marks are locked with a password of your own before they are saved, so neither Google nor Apple can read them.'
+  if (phone) return [h('h2', 'Backup'),
+    h('div.set', h('div', h('b', 'Save a backup'), h('p', backup ? `Last saved ${ago(backup.savedAt)}.` : `${how} Choose Google Drive, or any other place, in the next window.`)), h('button.btn', { type: 'button', onclick: () => ask({ place: 'file' }) }, 'Save')),
+    asking?.place && askPassword(), restore, asking?.restore && askPassword()]
+  return [h('h2', 'Backup'),
+    backup
+      ? h('div.set', h('div', h('b', `Backing up to ${PLACES[backup.place]}`), h('p', backup.problem ? 'The last backup could not be written. Check that the folder is available.' : `Last saved ${ago(backup.savedAt)}, and again every hour. ${backup.folder}`)),
+        h('div.pair', h('button.btn', { type: 'button', onclick: () => api.backUpNow() }, 'Back up now'), h('button.btn', { type: 'button', onclick: () => api.setBackup(null) }, 'Turn off')))
+      : [h('p.meta', how), ['google', 'apple'].map(place => h('div.set', h('div', h('b', PLACES[place]), !clouds?.[place] && h('p', !clouds ? 'Looking for it on this computer.' : place === 'google' ? 'Install Google Drive for desktop and sign in to use this.' : state.platform === 'darwin' ? 'Turn on iCloud Drive in System Settings to use this.' : 'Install iCloud for Windows and turn on iCloud Drive to use this.')),
+        h('button.btn', { type: 'button', disabled: !clouds?.[place], onclick: () => ask({ place }) }, 'Use'))),
+      h('div.set', h('div', h('b', 'Another folder'), h('p', 'Such as a USB drive or OneDrive.')), h('button.btn', { type: 'button', onclick: () => ask({ place: 'folder' }) }, 'Use'))],
+    asking?.place && askPassword(), restore, asking?.restore && askPassword()]
+}
+
+function askPassword() {
+  const { place, restore } = asking
+  const field = (name, label) => h('input', { type: 'password', name, placeholder: label, 'aria-label': label, autocomplete: 'off', required: true })
+  return h('form.ask', {
+    onsubmit: async event => {
+      event.preventDefault()
+      const { password, again } = event.target.elements
+      const say = text => { event.target.querySelector('p').textContent = text }
+      if (again && again.value !== password.value) return say('The two passwords are not the same.')
+      const button = event.target.querySelector('.main')
+      button.disabled = true
+      const result = restore ? await api.restoreBackup(password.value) : { problem: await api.setBackup(place, password.value) }
+      button.disabled = false
+      if (result.problem) return say(result.problem)
+      asking = null
+      refresh(true)
+      toast(!restore ? 'Backup saved.' : result.restored ? `Brought back ${count(result.restored, ['mark', 'marks'])}.` : 'Everything in that backup is already here.')
+    }
+  },
+  h('p', { role: 'status' }, restore ? `Enter the password for ${restore}.` : 'Choose a password for the backup. Write it down: without it, nobody can open the backup, including you.'),
+  field('password', 'Password'), !restore && field('again', 'Password again'),
+  h('div.pair', h('button.main', { type: 'submit' }, restore ? 'Restore' : 'Save backup'), h('button.plain', { type: 'button', onclick: () => { asking = null; refresh(true) } }, 'Cancel')))
+}
+
 async function showLink() {
   try { link = await api.phoneLink(true) } catch { link = { error: 'The phone link could not start. Another program may be using its connection.' } }
   refresh(true)
@@ -324,6 +375,7 @@ function phoneSettings() {
       : [h('p.meta', 'On your computer, open Leftmark, then Settings, and choose Link a phone. Both must be on the same Wi-Fi.'),
         h('div.linkbox', h('button.main', { type: 'button', onclick: async () => { const text = await api.scan(); if (text) connect(text) } }, 'Scan code')),
         h('form.linkbox', { onsubmit: event => { event.preventDefault(); connect(event.target.elements.text.value) } }, h('input', { name: 'text', placeholder: 'Or paste the link as text', 'aria-label': 'Link as text', autocomplete: 'off' }), h('button.btn', { type: 'submit' }, 'Link'))],
+    backupSettings(),
     h('h2', 'App'), theme()
   ]
 }

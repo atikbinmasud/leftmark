@@ -1,13 +1,15 @@
 import { app, BrowserWindow, dialog, globalShortcut, ipcMain, Menu, nativeImage, nativeTheme, Notification, powerMonitor, safeStorage, screen, session, shell, systemPreferences, Tray } from 'electron'
 import { randomBytes } from 'node:crypto'
-import { statSync } from 'node:fs'
+import { mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { hostname, release } from 'node:os'
-import { dirname, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import QRCode from 'qrcode'
 import { cleanItem, endSession, markSession, MINUTE, newSession, observe, sessionItems } from '../core/session.js'
 import { edit, expire, merge, outgoing, remove, visible } from '../core/marks.js'
 import { linkText, makeSyncHandler, newKey } from '../core/link.js'
+import { keyFrom, MIN_PASSWORD, openBackup, restoreMarks, sealBackup } from '../core/backup.js'
+import { cloudFolders } from './places.js'
 import { isIgnored, isRunnable } from '../core/util.js'
 import { startCapture } from './capture/index.js'
 import { localAddresses, PHONE_PORT, startBrowserServer, startPhoneServer } from './servers.js'
@@ -40,7 +42,9 @@ else {
 
 async function begin() {
   store = new Store(app.getPath('userData'), safeStorage)
-  session.defaultSession.setSpellCheckerEnabled(false) // It would download word lists.
+  // No spelling dictionaries: Electron would download them.
+  session.defaultSession.setSpellCheckerLanguages([])
+  session.defaultSession.setSpellCheckerEnabled(false)
   if (process.platform === 'linux') safeStorage.setUsePlainTextEncryption(true) // Development only.
   let loaded
   try { loaded = await store.load() } catch {
@@ -50,7 +54,7 @@ async function begin() {
   data = {
     device: loaded?.device || hostname().replace(/\.local$/, '').slice(0, 40) + '#' + randomBytes(3).toString('hex'),
     marks: loaded?.marks || [], session: loaded?.session || null, clients: loaded?.clients || [],
-    linkKey: loaded?.linkKey || null, lastSync: loaded?.lastSync || 0,
+    linkKey: loaded?.linkKey || null, lastSync: loaded?.lastSync || 0, backup: loaded?.backup || null,
     settings: { ...defaults, ...loaded?.settings }
   }
   data.marks = expire(data.marks, Date.now(), data.settings.keepDays)
@@ -85,6 +89,7 @@ async function begin() {
 /* ---------- Remembering ---------- */
 
 let latest = []
+let chosenBackup = ''
 
 function run() {
   registerShortcut()
@@ -121,7 +126,7 @@ function tick() {
   save()
   changed()
 }
-setInterval(() => { if (data) tick() }, 15_000).unref()
+setInterval(() => { if (data) { tick(); if (data.backup && Date.now() - data.backup.tried > 60 * MINUTE) backUp() } }, 15_000).unref()
 
 function finishSession() {
   const mark = endSession(data.session, data.device)
@@ -160,7 +165,8 @@ const actions = {
         browsers: data.clients.map(client => ({ name: client.name, active: now - (tabsByClient.get(client.hash)?.at || 0) < 3 * MINUTE })),
         browserProblem, shortcutProblem, saveProblem,
         needsAccess: isMac && !systemPreferences.isTrustedAccessibilityClient(false),
-        phoneLink: !!data.linkKey, phoneLinkOpen: !!phoneServer, lastSync: data.lastSync
+        phoneLink: !!data.linkKey, phoneLinkOpen: !!phoneServer, lastSync: data.lastSync,
+        backup: data.backup && { place: data.backup.place, folder: data.backup.folder, savedAt: data.backup.savedAt, problem: data.backup.problem }
       }
     }
   },
@@ -249,22 +255,74 @@ const actions = {
     const text = linkText({ hosts, port: PHONE_PORT, key: data.linkKey, name: data.device.split('#')[0] })
     return { text, svg: await QRCode.toString(text, { type: 'svg', margin: 0, errorCorrectionLevel: 'M' }) }
   },
+  cloudFolders,
+  async setBackup(place, password) {
+    if (!place) { data.backup = null; save(); changed(); return '' }
+    if (String(password).length < MIN_PASSWORD) return `Use at least ${MIN_PASSWORD} characters.`
+    let folder = (await cloudFolders())[place]
+    if (place === 'folder') folder = (await dialog.showOpenDialog(win, { title: 'Choose where to keep the backup', properties: ['openDirectory', 'createDirectory'] })).filePaths[0]
+    if (!folder) return place === 'folder' ? 'No folder was chosen.' : 'The folder is not available right now.'
+    data.backup = { place, folder: join(folder, 'Leftmark'), ...await keyFrom(String(password)), savedAt: 0, tried: 0, problem: false }
+    await backUp()
+    return data.backup.problem ? 'The backup could not be written there.' : ''
+  },
+  backUpNow: () => backUp(),
+  async chooseBackup() {
+    const { filePaths } = await dialog.showOpenDialog(win, {
+      title: 'Choose a Leftmark backup', defaultPath: data.backup?.folder, properties: ['openFile'], filters: [{ name: 'Leftmark backup', extensions: ['leftmark'] }]
+    })
+    if (!filePaths[0]) return ''
+    try { chosenBackup = statSync(filePaths[0]).size < 200_000_000 ? readFileSync(filePaths[0], 'utf8') : '' } catch { chosenBackup = '' }
+    return basename(filePaths[0])
+  },
+  async restoreBackup(password) {
+    try {
+      const saved = await openBackup(chosenBackup, String(password))
+      const { marks, restored } = restoreMarks(data.marks, saved.marks, Date.now())
+      // The same computer after a fresh install: its files are its own again.
+      if (saved.device?.split('#')[0] === data.device.split('#')[0] && saved.device !== data.device) {
+        for (const mark of marks) if (mark.device === data.device) mark.device = saved.device
+        data.device = saved.device
+      }
+      data.marks = marks
+      for (const name of ['ignoreSites', 'ignorePaths']) data.settings[name] = [...new Set([...data.settings[name], ...(saved.settings?.[name] || []).map(String)])].slice(0, 200)
+      chosenBackup = ''
+      save(); changed()
+      return { restored }
+    } catch (error) { return { problem: error.message === 'wrong-password' ? 'That password does not open this backup.' : 'This file is not a Leftmark backup.' } }
+  },
   async eraseAll() {
     const { response } = await dialog.showMessageBox(win, {
       type: 'warning', buttons: ['Cancel', 'Erase everything'], defaultId: 0, cancelId: 0,
-      message: 'Erase everything Leftmark remembers?', detail: 'All marks, settings and links on this computer are deleted. This cannot be undone.'
+      message: 'Erase everything Leftmark remembers?', detail: 'All marks, settings and links on this computer are deleted. Backups you saved elsewhere stay. This cannot be undone.'
     })
     if (response !== 1) return
     pause()
     await actions.phoneLink(false)
     globalShortcut.unregisterAll()
     await store.erase()
-    Object.assign(data, { marks: [], session: null, clients: [], linkKey: null, lastSync: 0, settings: { ...defaults } })
+    Object.assign(data, { marks: [], session: null, clients: [], linkKey: null, lastSync: 0, backup: null, settings: { ...defaults } })
     tabsByClient.clear()
     app.setLoginItemSettings({ openAtLogin: false })
     updateTray(); changed()
   },
   closeQuick() { quick?.hide() }
+}
+
+/** Writes the sealed backup next to the old one first, so a good copy always exists. */
+async function backUp() {
+  const backup = data.backup
+  if (!backup) return
+  backup.tried = Date.now()
+  try {
+    const text = await sealBackup(backup, { device: data.device, marks: data.marks, settings: data.settings, now: Date.now() })
+    mkdirSync(backup.folder, { recursive: true })
+    const file = join(backup.folder, `${data.device.replace(/[^\p{L}\p{N} _-]/gu, '-')}.leftmark`)
+    writeFileSync(file + '.new', text)
+    renameSync(file + '.new', file)
+    Object.assign(backup, { savedAt: Date.now(), problem: false })
+  } catch { backup.problem = true }
+  save(); changed()
 }
 
 /** Opens one remembered thing. Returns what went wrong, if anything did. */

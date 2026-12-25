@@ -4,6 +4,7 @@ import { cleanItem, endSession, markSession, MINUTE, newSession, observe, sessio
 import { edit, expire, merge, outgoing, remove, visible } from '../core/marks.js'
 import { parseQuery, search } from '../core/search.js'
 import { callSync, linkText, makeSyncHandler, newKey, readLinkText, seal } from '../core/link.js'
+import { keyFrom, openBackup, restoreMarks, sealBackup } from '../core/backup.js'
 import { isIgnored, isRunnable } from '../core/util.js'
 
 const now = new Date(2026, 11, 25, 15, 0).getTime() // a Friday
@@ -99,4 +100,19 @@ test('the phone link is sealed and refuses repeats and strangers', async () => {
   assert.equal(answer.host, '192.168.0.5'); assert.equal(answer.marks[0].got, 1)
   await assert.rejects(handle(captured), /Old/)
   await assert.rejects(handle(await seal(newKey(), 'request', { nonce: 'x', sentAt: Date.now() })))
+})
+
+test('a backup opens only with its password and brings back what was deleted', async () => {
+  const mark = (id, extra) => ({ id, title: id, note: 'secret plan', items: [{ id: 'i', kind: 'file', target: 'C:\\a.pdf', title: 'a.pdf' }], at: now, startedAt: now, updatedAt: now, device: 'PC#1', ...extra })
+  const text = await sealBackup(await keyFrom('correct horse'), { device: 'PC#1', marks: [mark('kept1'), mark('gone1'), { id: 'x', deleted: true, updatedAt: now }], settings: { ignoreSites: ['bank'], ignorePaths: [] }, now })
+  assert.ok(!text.includes('secret'))
+  await assert.rejects(openBackup(text, 'wrong horse'), /wrong-password/)
+  await assert.rejects(openBackup('{}', 'x'), /not-a-backup/)
+  const saved = await openBackup(text, 'correct horse')
+  assert.equal(saved.marks.length, 2)
+  const local = [mark('kept1', { title: 'Newer title', updatedAt: now + 5 }), { id: 'gone1', deleted: true, updatedAt: now + 9 }]
+  const { marks, restored } = restoreMarks(local, saved.marks, now + 20)
+  assert.equal(restored, 1)
+  assert.deepEqual(visible(marks).map(m => m.title).sort(), ['Newer title', 'gone1'])
+  assert.equal(restoreMarks(marks, saved.marks, now + 30).restored, 0)
 })
