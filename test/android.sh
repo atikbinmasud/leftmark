@@ -24,7 +24,8 @@ adb shell am start -W -n $app/.MainActivity
 wait_for "Example page"; picture list
 
 # Link it to a computer, which is this machine as seen from the emulator.
-node test/computer.mjs > /tmp/link.txt &
+node test/computer.mjs > /tmp/link.txt 2>&1 &
+trap 'kill %1' EXIT
 sleep 3
 tap "Settings"
 wait_for "Scan code"; picture settings
