@@ -27,7 +27,7 @@ body.material { background: transparent; }
 button, input, textarea, select { font: inherit; color: inherit; }
 button { border: 0; background: none; cursor: pointer; padding: 0; text-align: left; }
 textarea, input { border: 0; background: none; outline: 0; }
-textarea { resize: none; padding: 0; field-sizing: content; display: block; width: 100%; }
+textarea { resize: none; overflow: hidden; padding: 0; field-sizing: content; display: block; width: 100%; }
 ::placeholder { color: var(--soft); opacity: 1; }
 h1, h2, p, ul { margin: 0; padding: 0; }
 ul { list-style: none; }
@@ -169,7 +169,7 @@ body.quick { background: transparent; }
 .over .bar { position: static; translate: none; width: 100%; flex-wrap: wrap; background: var(--paper); border-radius: 26px; box-shadow: 0 0 0 .5px var(--line), 0 6px 14px -4px rgb(0 0 0 / .35); }
 .over p { width: 100%; padding: 8px 16px 0; color: var(--soft); font-size: 13px; }
 
-#toast { position: fixed; left: 50%; bottom: 96px; translate: -50% 12px; z-index: 9; max-width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 14px; padding: 11px 18px; border-radius: 22px; background: light-dark(#24282f, #eceef1); color: light-dark(#fff, #1b1e23); opacity: 0; pointer-events: none; transition: opacity .18s, translate .25s; }
+#toast { width: max-content; position: fixed; left: 50%; bottom: 96px; translate: -50% 12px; z-index: 9; max-width: min(520px, calc(100% - 32px)); display: flex; align-items: center; gap: 14px; padding: 11px 18px; border-radius: 22px; background: light-dark(#24282f, #eceef1); color: light-dark(#fff, #1b1e23); opacity: 0; pointer-events: none; transition: opacity .18s, translate .25s; }
 #toast.on { opacity: 1; translate: -50% 0; pointer-events: auto; }
 #toast button { font-weight: 650; color: light-dark(#ff9db0, #a81838); white-space: nowrap; }
 

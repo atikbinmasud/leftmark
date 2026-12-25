@@ -22,4 +22,20 @@ wait_for "Pick up 1 thing"; picture mark
 adb shell am force-stop $app
 adb shell am start -W -n $app/.MainActivity
 wait_for "Example page"; picture list
+
+# Link it to a computer, which is this machine as seen from the emulator.
+node test/computer.mjs > /tmp/link.txt &
+sleep 3
+tap "Settings"
+wait_for "Scan code"; picture settings
+tap "Link as text"
+sleep 2
+adb shell "input text '$(cat /tmp/link.txt)'"
+adb shell input keyevent ENTER
+wait_for "Last update\|Linked to"; picture linked
+adb shell input keyevent BACK
+sleep 1
+see | grep -q "From the computer" || adb shell input keyevent BACK
+wait_for "From the computer"; picture both
+curl -sf http://127.0.0.1:47700 | grep -q "Example page"
 echo "Everything works on Android"

@@ -96,6 +96,20 @@ if (platform !== 'linux') {
   assert.deepEqual(await page.evaluate((mark, item) => window.leftmark.pickUp(mark, [item]), marks[0].id, id), { opened: 1, failed: [] })
 }
 
+if (platform !== 'linux') {
+  // The bar that opens over other apps with the keyboard shortcut.
+  if (platform === 'win32') execFileSync('powershell.exe', ['-NoProfile', '-Command', "(New-Object -ComObject WScript.Shell).SendKeys('^%l')"])
+  else execFileSync('osascript', ['-e', 'tell application "System Events" to keystroke "l" using {command down, option down}'])
+  let quick
+  for (let i = 0; i < 20 && !quick; i++) { await sleep(500); quick = (await app.browser.pages()).find(p => p.url().includes('quick=1')) }
+  assert.ok(quick, 'the shortcut opened the bar')
+  await sleep(1500); screen(`${platform}-bar.png`)
+  await quick.evaluate(() => { document.querySelector('input').value = 'From the bar'; document.querySelector('form').requestSubmit() })
+  await sleep(1000)
+  assert.equal((await state(page)).marks[0].note, 'From the bar')
+}
+
+const before = (await state(page)).marks.length
 const code = await page.evaluate(() => window.leftmark.phoneLink(true))
 if (code.text) {
   const link = readLinkText(code.text)
@@ -103,7 +117,7 @@ if (code.text) {
   const post = async (url, body) => { const r = await fetch(url, { method: 'POST', body: JSON.stringify(body) }); if (!r.ok) throw new Error(r.status); return r.json() }
   const at = Date.now()
   const answer = await callSync(link, { device: 'Phone#1', marks: [{ id: 'phonemark1', title: 'From the phone', note: '', at, startedAt: at, updatedAt: at, device: 'Phone#1', items: [{ id: 't1', kind: 'tab', target: 'https://example.com/', title: 'Example' }] }] }, post)
-  assert.equal(answer.marks.length, 2)
+  assert.equal(answer.marks.length, before + 1)
   assert.equal((await fetch('http://127.0.0.1:47616/sync', { method: 'POST', body: '{}' })).status, 400)
 } else console.log('Phone link:', code.error)
 // A web page must not be able to talk to the extension's door.
