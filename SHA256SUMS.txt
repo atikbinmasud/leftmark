@@ -1,0 +1,4 @@
+6cdc91720f30b0a102e7303837da9028ef61454e20bf3babb60b49619220783c  Leftmark-0.1.0-Windows.exe
+6ec120609ba6c15a07345f303b4d561b33d8e0fdf75d439138a70435d700c487  Leftmark-0.1.0-Mac-arm64.dmg
+459c6ee6eccdaf05b08fc63eac4d681edc182d88be6676f6d25d7f40cdbda8c2  Leftmark-0.1.0-Mac-x64.dmg
+03c58bbc7478ef49a3a70f0d47f46dd5e91ff82e405e07f2daa6ecea3c8b239a  Leftmark-0.1.0-Android.apk

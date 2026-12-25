@@ -1,0 +1,17 @@
+name: Attach the signed Android app
+on:
+  push:
+    branches: [android-signed]
+permissions:
+  contents: write
+jobs:
+  attach:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: "${{ github.token }}", GH_REPO: "${{ github.repository }}" }
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          gh release upload v0.1.0 Leftmark-0.1.0-Android.apk SHA256SUMS.txt --clobber
+          gh release delete-asset v0.1.0 checks.zip --yes
+          gh release delete-asset v0.1.0 Leftmark-0.1.0-Android-unsigned.apk --yes
+          mkdir all && gh release download v0.1.0 --dir all && cd all && sha256sum -c SHA256SUMS.txt
