@@ -76,7 +76,7 @@ const backButton = () => h('button.back.icon.glass', { type: 'button', 'aria-lab
 /* ---------- Sidebar ---------- */
 
 function side() {
-  return h('nav.side.drag', { 'aria-label': 'Marks' },
+  return h('nav.side.drag', { 'aria-label': 'Marks', inert: phone && !!view },
     phone && h('h1', 'Leftmark', h('button.icon', { type: 'button', 'aria-label': 'Settings', onclick: () => go('settings') }, icon('settings', 24))),
     h('label.search', icon('search', 17), h('input', {
       type: 'search', value: query, placeholder: 'Search, or “last Wednesday”', 'aria-label': 'Search your marks', id: 'search',

@@ -6,7 +6,7 @@ shots=release/shots
 see() { adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 || true; adb shell cat /sdcard/ui.xml; }
 wait_for() { for _ in $(seq 25); do if see | grep -q "$1"; then return 0; fi; sleep 2; done; echo "Not on screen: $1"; see; adb logcat -d | grep -iE 'leftmark|AndroidRuntime|chromium' | tail -60; adb exec-out screencap -p > "$shots/android-failed.png"; exit 1; }
 tap() { # Taps the element with this text
-  local b; b=$(see | grep -oE "<node[^>]*(text|content-desc)=\"$1\"[^>]*>" | head -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ') || { echo "Nothing to tap: $1"; see | grep -oE '(text|content-desc|hint)="[^"]+"'; exit 1; }
+  local b; b=$(see | grep -oE "<node[^>]*(text|content-desc|class)=\"$1\"[^>]*>" | head -1 | grep -oE 'bounds="[^"]+"' | grep -oE '[0-9]+' | tr '\n' ' ') || { echo "Nothing to tap: $1"; see | grep -oE '(text|content-desc|hint)="[^"]+"'; exit 1; }
   read -r x1 y1 x2 y2 <<<"$b"; adb shell input tap $(((x1 + x2) / 2)) $(((y1 + y2) / 2)); }
 picture() { sleep 1; adb exec-out screencap -p > "$shots/android-$1.png"; }
 
@@ -29,7 +29,7 @@ trap 'kill %1' EXIT
 sleep 3
 tap "Settings"
 wait_for "Scan code"; picture settings
-tap "Link as text"
+tap "android.widget.EditText"
 sleep 2
 adb shell "input text '$(cat /tmp/link.txt)'"
 adb shell input keyevent ENTER
