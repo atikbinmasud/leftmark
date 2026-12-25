@@ -149,6 +149,7 @@ window.leftmark = {
     } catch (error) { return { problem: error.message === 'wrong-password' ? 'That password does not open this backup.' : 'This file is not a Leftmark backup.' } }
   },
   async unlink() { data.link = null; data.lastSync = 0; syncProblem = ''; await save(true) },
+  openAuthor: () => Shared.open({ url: 'https://github.com/atikbinmasud' }),
   async sync() { return sync() },
   onChange: listener => { listeners.push(listener) },
   onCommand: listener => { commands.push(listener) }

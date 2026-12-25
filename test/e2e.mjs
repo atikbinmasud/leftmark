@@ -131,6 +131,7 @@ assert.equal((await fetch('http://127.0.0.1:47615/tabs', { method: 'POST', body:
 await press(page, 'Settings')
 await sleep(2500)
 await page.evaluate(name => [...document.querySelectorAll('.set')].find(row => row.textContent.includes(name)).querySelector('button').click(), cloud[0] === 'google' ? 'Google Drive' : 'iCloud Drive')
+assert.ok(await page.evaluate(() => document.querySelector('.about').textContent.includes('Atik Bin Masud')), 'the credit is shown')
 await page.waitForSelector('.ask')
 await page.evaluate(() => { for (const input of document.querySelectorAll('.ask input')) input.value = 'correct horse'; document.querySelector('.ask').requestSubmit() })
 await page.waitForFunction(() => document.body.textContent.includes('Backing up to'), { timeout: 15000 })

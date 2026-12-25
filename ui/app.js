@@ -266,8 +266,13 @@ const words = (name, title, text) => h('label.set.tall', h('b', title), h('p', t
 const theme = () => choose('theme', 'Appearance', '', [['system', 'Same as this device'], ['light', 'Light'], ['dark', 'Dark']])
 
 function settings() {
-  return h('div.scroll', h('div.column.settings', h('h1', 'Settings'), phone ? phoneSettings() : desktopSettings(),
-    h('p.meta.gap', `Leftmark ${state.version}`)))
+  return h('div.scroll', h('div.column.settings', h('h1', 'Settings'), phone ? phoneSettings() : desktopSettings(), about()))
+}
+
+function about() {
+  return h('section.about', { 'aria-label': 'About' }, h('h2', 'About'),
+    h('div.credit', ribbon(), h('div', h('b', 'Atik Bin Masud'), h('p', 'Designed and made Leftmark'), h('p', `Version ${state.version}. © 2026 Atik Bin Masud`)),
+      h('button.btn', { type: 'button', onclick: () => api.openAuthor() }, 'GitHub')))
 }
 
 function desktopSettings() {

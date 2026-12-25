@@ -220,3 +220,7 @@ body:not(.phone) #toast { left: calc(50% + 146px); }
 .ask input { height: 42px; padding: 0 14px; border-radius: 12px; background: var(--paper); box-shadow: 0 0 0 1px var(--line); }
 .ask input:focus { box-shadow: 0 0 0 2px var(--focus); }
 .phone .ask input { height: 48px; }
+.credit { position: relative; display: flex; align-items: center; justify-content: space-between; gap: 16px; margin-top: 12px; padding: 20px 18px 20px 66px; border-radius: 18px; box-shadow: inset 0 0 0 1px var(--line); overflow: hidden; }
+.credit .ribbon { left: 24px; height: 58px; width: 20px; }
+.credit b { display: block; font-size: 17px; font-weight: 660; letter-spacing: -.01em; }
+.credit p { color: var(--soft); }

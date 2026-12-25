@@ -60,6 +60,7 @@ async function begin() {
   data.marks = expire(data.marks, Date.now(), data.settings.keepDays)
   nativeTheme.themeSource = data.settings.theme
 
+  app.setAboutPanelOptions({ applicationName: 'Leftmark', copyright: 'Designed and made by Atik Bin Masud\n© 2026 Atik Bin Masud' })
   buildMenu()
   makeTray()
   makeWindow()
@@ -306,6 +307,7 @@ const actions = {
     app.setLoginItemSettings({ openAtLogin: false })
     updateTray(); changed()
   },
+  openAuthor: () => shell.openExternal('https://github.com/atikbinmasud'),
   closeQuick() { quick?.hide() }
 }
 

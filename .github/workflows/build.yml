@@ -74,8 +74,9 @@ jobs:
       - uses: actions/upload-artifact@v7
         with: { name: android, path: "release/*.*" }
 
-  # Keeps a draft release ready for the version in package.json. Nothing is public until it is published by hand.
-  draft:
+  # Adds the built files to a draft release that you have created for the version in package.json.
+  # It never creates or publishes a release itself.
+  attach:
     if: github.event_name == 'push'
     needs: [desktop, android]
     runs-on: ubuntu-latest
@@ -91,9 +92,8 @@ jobs:
       - run: |
           version=$(node -p "require('./package.json').version")
           tag=v$version
-          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" = false ]; then echo "$tag is already published"; exit 0; fi
-          gh release delete "$tag" --yes 2>/dev/null || true
+          if [ "$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null)" != true ]; then echo "There is no draft release for $tag, so nothing to add to"; exit 0; fi
           mv files/android/app-release-unsigned.apk "files/Leftmark-$version-Android-unsigned.apk"
-          mv files/android files/*-pictures -t "$(mkdir -p checks && echo checks)"
-          zip -qr "files/checks.zip" checks
-          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "Leftmark $version" --notes "Draft" files/windows/* files/mac/* files/*.apk files/checks.zip
+          mkdir -p checks && mv files/android files/*-pictures checks/
+          zip -qr files/checks.zip checks
+          gh release upload "$tag" --clobber files/windows/* files/mac/* files/*.apk files/checks.zip

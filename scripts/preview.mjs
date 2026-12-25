@@ -55,6 +55,9 @@ await shot('mark-dark', 'win32', 1120, 760, { dark: true, steps: click('Digital 
 await shot('live', 'win32', 1120, 760)
 await shot('settings', 'win32', 1120, 1500, { steps: click('Settings') })
 await shot('backup', 'win32', 1120, 1500, { steps: async p => { await click('Settings')(p); await new Promise(r => setTimeout(r, 300)); await p.evaluate(() => [...document.querySelectorAll('.set')].find(e => e.textContent.includes('Google Drive')).querySelector('button').click()) } })
+const down = async p => { await click('Settings')(p); await p.evaluate(() => { const s = document.querySelector('.scroll'); s.scrollTop = 1e5 }) }
+await shot('about', 'win32', 1120, 760, { steps: down })
+await shot('phone-about', 'android', 400, 860, { steps: down })
 await shot('first', 'win32', 1120, 760, { options: { started: false } })
 await shot('small', 'win32', 720, 520, { steps: click('Digital payments draft') })
 await shot('quick', 'win32', 620, 132, { search: '?quick=1' })
